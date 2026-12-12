@@ -1,0 +1,35 @@
+name: Flask DevOps Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Check out your repository code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Step 2: Build the Docker image locally on the runner
+      - name: Build Docker image
+        run: |
+          docker build -t ${{ vars.DOCKER_USERNAME }}/employee-management-api:latest ./employee-management-api
+
+      # Step 3: Log in to Docker Hub (skip on pull requests)
+      - name: Log in to Docker Hub
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # Step 4: Push the built image to Docker Hub (skip on pull requests)
+      - name: Push Docker image to Docker Hub
+        if: github.event_name != 'pull_request'
+        run: |
+          docker push ${{ vars.DOCKER_USERNAME }}/employee-management-api:latest
