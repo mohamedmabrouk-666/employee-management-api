@@ -18,7 +18,7 @@ jobs:
       # Step 2: Build the Docker image locally on the runner
       - name: Build Docker image
         run: |
-          docker build -t ${{ vars.DOCKER_USERNAME }}/employee-management-api:latest ./employee-management-api
+          docker build -t ${{ vars.DOCKER_USERNAME }}/employee-management-api:latest .
 
       # Step 3: Log in to Docker Hub (skip on pull requests)
       - name: Log in to Docker Hub
