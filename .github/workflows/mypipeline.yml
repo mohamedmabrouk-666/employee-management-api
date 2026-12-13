@@ -54,7 +54,7 @@ jobs:
 
       # Step 4: Scan image for HIGH and CRITICAL security vulnerabilities
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.36.0
         with:
           image-ref: ${{ vars.DOCKER_USERNAME }}/employee-management-api:v${{ github.run_number }}
           format: "table"
