@@ -19,7 +19,7 @@ Configured an Amazon S3 remote backend to store terraform.tfstate securely and c
 ### System Architecture & CI/CD Flow
 
 
-![Alt text](/docs/Untitled Diagram.drawio.png)
+![Alt text](/docs/Untitled_Diagram.drawio.png)
 
 Pipeline Stages:
 
