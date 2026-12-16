@@ -6,29 +6,54 @@ A practical DevOps project that automates testing, security scanning, containeri
 
 
 Challenge Before Automation	Implemented Solution	Practical Impact
-Manual server setup and deployment take too long and are prone to human error.
-	Automated the full workflow using GitHub Actions from testing to EC2 deployment.	Cut deployment time from ~25 minutes manually to under 4 minutes automatically.
-Risk of deploying broken code or vulnerable container images.
-	Added automated Pytest unit tests and Trivy image scanning before pushing to Docker Hub.	100% of builds are scanned; images with CRITICAL vulnerabilities are automatically blocked.
-Local Terraform state files can get lost or cause conflicts across environments.
-	Configured an Amazon S3 remote backend to store terraform.tfstate centrally.	Reliable state tracking and clean infrastructure teardown (Destroy) in ~90 seconds.
+Manual deployment and server setup take too much time and often lead to human errors (missing dependencies, configuration drift).
+	Automated the entire lifecycle via GitHub Actions from unit tests to live EC2 deployment.	Reduced deployment time from ~20–25 minutes manually to under 4 minutes automatically.
+Risk of deploying untested code or container images with security vulnerabilities.
+	Added automated Pytest unit tests and Aqua Trivy vulnerability scanning before pushing to Docker Hub.	100% of builds are scanned; images with CRITICAL vulnerabilities are automatically blocked.
+Storing Terraform state locally risks losing track of cloud resources or causing team conflicts.
+	Configured an Amazon S3 remote backend to store terraform.tfstate securely and centrally.	Reliable infrastructure tracking and full teardown (terraform destroy) in ~90 seconds.
 
 
-🏗️ Architecture Diagram
+🏗️ System Architecture & CI/CD Flow
 
 
-How the Pipeline Works:
+(Replace docs/architecture.png with your exported draw.io architecture diagram)
 
-1. Test (pytest): Runs unit tests automatically on every push or pull_request to main.
+Pipeline Stages:
+
+1. Test (pytest): Runs unit tests automatically on every push or pull_request targeting main.
 2. Build, Scan & Push (Docker + Trivy): Builds a version-tagged Docker image (v<run_number>), scans it for CRITICAL vulnerabilities, and pushes it to Docker Hub (on main push only).
-3. Provision & Deploy (Terraform + AWS): Connects to the S3 remote backend, creates the Security Group and EC2 instances in eu-north-1, starts the Docker container, and prints the live Public IPs in the GitHub Actions Summary.
-4. Clean Teardown (workflow_dispatch): A separate manual workflow protected by a destroy confirmation input to safely remove all AWS resources when not in use.
+3. Provision & Deploy (Terraform + AWS): Connects to the S3 remote backend, provisions the Security Group and EC2 instances in eu-north-1, bootstraps Docker to run the app, and prints the live Public IPs in the GitHub Actions Summary.
+4. Manual Teardown (workflow_dispatch): A gated manual workflow requiring a destroy confirmation input to cleanly delete all AWS resources and avoid idle cloud costs.
 
-🛠️ Tech Stack
+📸 Pipeline & Deployment Screenshots
 
-• Cloud Provider: AWS (EC2, VPC, Security Groups, S3, IAM)
-• Infrastructure as Code: Terraform
-• CI/CD: GitHub Actions
+
+1. GitHub Actions CI/CD Workflow & Live EC2 Output
+
+
+(Add a screenshot showing the green CI/CD pipeline jobs and the printed EC2 Public IP URLs in the GitHub Summary)
+
+2. Trivy Container Security Scan
+
+
+(Add a screenshot of the Trivy vulnerability scan report in GitHub Actions logs)
+
+3. AWS EC2 Instances & S3 Remote State
+
+
+(Add a screenshot of the provisioned EC2 instances in AWS Console or your S3 state bucket)
+
+4. Manual Infrastructure Teardown (terraform destroy)
+
+
+(Add a screenshot of the manual workflow_dispatch destroy run)
+
+🛠️ Tools & Cloud Stack
+
+• Cloud: AWS (EC2, VPC, Security Groups, S3, IAM)
+• Infrastructure as Code (IaC): Terraform (with S3 Remote Backend)
+• CI/CD: GitHub Actions (Automated Pipeline + Manual Destroy Workflow)
 • Containers & Security: Docker, Docker Hub, Aqua Trivy
 • Application & Testing: Python 3.11, Flask, Pytest
 
@@ -56,12 +81,12 @@ Go to Settings → Secrets and variables → Actions in your repository:
 • Variables:
 	• DOCKER_USERNAME — Your Docker Hub username
 • Secrets:
-	• DOCKER_PASSWORD — Your Docker Hub Personal Access Token
+	• DOCKER_PASSWORD — Your Docker Hub Personal Access Token (Read & Write)
 	• AWS_ACCESS_KEY_ID — IAM user access key
 	• AWS_SECRET_ACCESS_KEY — IAM user secret key
 	• AWS_REGION — Target AWS region (e.g., eu-north-1)
 
-3. Deploy & Destroy
+3. Deploy & Teardown
 
-• Deploy: Push code to main and check the Actions → Summary tab for the live EC2 Public IP URLs.
+• Deploy: Push code to main and open Actions → Summary to get the live EC2 Public IP URLs.
 • Destroy: Go to Actions → Destroy AWS Infrastructure → Run workflow, type destroy, and run.
