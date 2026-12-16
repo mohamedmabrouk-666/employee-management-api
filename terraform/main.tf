@@ -46,7 +46,7 @@ resource "aws_instance" "app_server" {
   EOF
 
   tags = {
-    Name = "employee-management-api"
+    Name = "app_server_1"
   }
 }
 
@@ -71,6 +71,6 @@ resource "aws_instance" "app_server_2" {
   EOF
 
   tags = {
-    Name = "employee-management-api"
+    Name = "app_server_2"
   }
 }
