@@ -49,3 +49,28 @@ resource "aws_instance" "app_server" {
     Name = "employee-management-api"
   }
 }
+
+
+# ===============================
+
+# Anther EC2 Instance 
+resource "aws_instance" "app_server_2" {
+  ami                         = "ami-0705384c0b33c194c" # Ubuntu AMI in eu-north-1
+  instance_type               = "t3.micro"
+  vpc_security_group_ids      = [aws_security_group.app_sg.id]
+  associate_public_ip_address = true
+  user_data_replace_on_change = true
+
+  user_data = <<-EOF
+    #!/bin/bash
+    apt-get update -y
+    apt-get install -y docker.io
+    systemctl start docker
+    systemctl enable docker
+    docker run -d -p 80:5000 --restart always ${var.docker_image}
+  EOF
+
+  tags = {
+    Name = "employee-management-api"
+  }
+}
