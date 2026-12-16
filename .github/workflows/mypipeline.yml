@@ -46,7 +46,7 @@ jobs:
         with:
           username: ${{ vars.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
-          
+
       # Step 2: Build the Docker image locally on the runner
       - name: Build Docker image
         run: |
@@ -104,11 +104,16 @@ jobs:
           terraform apply -auto-approve \
             -var="docker_image=${{ vars.DOCKER_USERNAME }}/employee-management-api:v${{ github.run_number }}"
 
-      - name: Print EC2 Public IP
+      - name: Print EC2 Public IPs
         run: |
-          PUBLIC_IP=$(terraform output -raw ec2_public_ip)
-          echo "App deployed! Access it at: http://${PUBLIC_IP}"
-          echo "### Deployment Complete 🚀" >> $GITHUB_STEP_SUMMARY
-          echo "**EC2 Public IP:** \`${PUBLIC_IP}\`" >> $GITHUB_STEP_SUMMARY
-          echo "**App URL:** http://${PUBLIC_IP}" >> $GITHUB_STEP_SUMMARY
+          EC2_1_IP=$(terraform output -raw ec2_1_public_ip)
+          EC2_2_IP=$(terraform output -raw ec2_2_public_ip)
+          echo "EC2_1_IP=${EC2_1_IP}" >> $GITHUB_ENV
+          echo "EC2_2_IP=${EC2_2_IP}" >> $GITHUB_ENV
+
+      - name: Use IPs in a later step
+        run: |
+          echo "Server 1 is ${{ env.EC2_1_IP }}"
+          echo "Server 2 is ${{ env.EC2_2_IP }}"
+
 
