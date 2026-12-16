@@ -1,8 +1,8 @@
-### Employee Management API — Automated CI/CD & AWS Infrastructure Pipeline
+## Employee Management API — Automated CI/CD & AWS Infrastructure Pipeline
 
 A practical DevOps project that automates testing, security scanning, containerization, and AWS infrastructure provisioning for a Python/Flask API using GitHub Actions, Docker, Trivy, and Terraform.
 
-## Problem & Solution
+### Problem & Solution
 
 • Challenge Before Automation	Implemented Solution	Practical Impact
 Manual deployment and server setup take too much time and often lead to human errors (missing dependencies, configuration drift).
@@ -16,7 +16,7 @@ Added automated Pytest unit tests and Aqua Trivy vulnerability scanning before p
 Configured an Amazon S3 remote backend to store terraform.tfstate securely and centrally.	Reliable infrastructure tracking and full teardown (terraform destroy) in ~90 seconds.
 
 
-## System Architecture & CI/CD Flow
+### System Architecture & CI/CD Flow
 
 
 ![Alt text](/docs/Untitled Diagram.drawio.png)
@@ -29,7 +29,7 @@ Pipeline Stages:
 5. Manual Teardown (workflow_dispatch): A gated manual workflow requiring a destroy confirmation input to cleanly delete all AWS resources and avoid idle cloud costs.
 
 
- ## Tools & Cloud Stack
+ ### Tools & Cloud Stack
 
 • Cloud: AWS (EC2, VPC, Security Groups, S3, IAM)
 • Infrastructure as Code (IaC): Terraform (with S3 Remote Backend)
@@ -37,7 +37,7 @@ Pipeline Stages:
 • Containers & Security: Docker, Docker Hub, Aqua Trivy
 • Application & Testing: Python 3.11, Flask, Pytest
 
-## Project Structure
+### Project Structure
 ![Alt text](./docs/diagram.svg)
 
 
