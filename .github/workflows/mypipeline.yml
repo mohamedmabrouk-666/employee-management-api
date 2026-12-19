@@ -39,7 +39,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Step 3: Log in to Docker Hub (skip on pull requests)
+      # Step 2: Log in to Docker Hub (skip on pull requests)
       - name: Log in to Docker Hub
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
@@ -47,7 +47,7 @@ jobs:
           username: ${{ vars.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      # Step 2: Build the Docker image locally on the runner
+      # Step 3: Build the Docker image locally on the runner
       - name: Build Docker image
         run: |
           docker build -t ${{ vars.DOCKER_USERNAME }}/employee-management-api:v${{ github.run_number }} .
@@ -103,6 +103,10 @@ jobs:
         run: |
           terraform apply -auto-approve \
             -var="docker_image=${{ vars.DOCKER_USERNAME }}/employee-management-api:v${{ github.run_number }}"
+
+      # - name: Pull the latest version image from DockerHub  
+      #   uses: 
+
 
       - name: Print EC2 Public IPs
         run: |

@@ -36,9 +36,9 @@ resource "aws_security_group" "app_sg" {
   }
 }
 
-# 2. EC2 Instance (using default subnet)
+# EC2 Instance (using default subnet)
 resource "aws_instance" "app_server" {
-  ami                         = "ami-0705384c0b33c194c" # Ubuntu AMI in eu-north-1
+  ami                         = "ami-0705384c0b33c194c" 
   instance_type               = "t3.micro"
   vpc_security_group_ids      = [aws_security_group.app_sg.id]
   associate_public_ip_address = true
@@ -58,6 +58,13 @@ resource "aws_instance" "app_server" {
   }
 }
 
+resource "aws_s3_bucket" "tf_state" {
+  bucket = "app-server-to-store-terraform-states"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
 
 # ===============================
 
