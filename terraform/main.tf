@@ -36,13 +36,6 @@ resource "aws_security_group" "app_sg" {
   }
 }
 
-resource "aws_s3_bucket" "tf_state" {
-  bucket = "app-server-to-store-terraform-states"
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
 
 # 2. EC2 Instance (using default subnet)
 resource "aws_instance" "app_server" {
