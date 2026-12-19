@@ -36,7 +36,8 @@ resource "aws_security_group" "app_sg" {
   }
 }
 
-# EC2 Instance (using default subnet)
+
+# 2. EC2 Instance (using default subnet)
 resource "aws_instance" "app_server" {
   ami                         = "ami-0705384c0b33c194c" 
   instance_type               = "t3.micro"

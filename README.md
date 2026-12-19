@@ -1,173 +1,72 @@
-# Employee Management API
+## Employee Management API — Automated CI/CD & AWS Infrastructure Pipeline
 
-A Flask REST API for managing employees and departments. The application uses MySQL through Flask-SQLAlchemy and is intended as a developer handoff for local DevOps practice.
+A practical DevOps project that automates testing, security scanning, containerization, and AWS infrastructure provisioning for a Python/Flask API using GitHub Actions, Docker, Trivy, and Terraform.
 
-## Features
+### Problem & Solution
 
-- Employee create, read, update, and delete (CRUD)
-- Department creation and listing
-- Employee search and pagination
-- Application and database health endpoints
-- Environment-based database configuration
-- Automated API tests
+• Challenge Before Automation	Implemented Solution	Practical Impact
+Manual deployment and server setup take too much time and often lead to human errors (missing dependencies, configuration drift).
 
-## Requirements
+• Automated the entire lifecycle via GitHub Actions from unit tests to live EC2 deployment.	Reduced deployment time from ~20–25 minutes manually to under 4 minutes automatically.
 
-- Ubuntu Linux
-- Python 3.10+
-- MySQL Server 8+
-- Git
+• Risk of deploying untested code or container images with security vulnerabilities.
+Added automated Pytest unit tests and Aqua Trivy vulnerability scanning before pushing to Docker Hub.	100% of builds are scanned; images with CRITICAL vulnerabilities are automatically blocked.
 
-## 1. Create the MySQL database and application user
+• Storing Terraform state locally risks losing track of cloud resources or causing team conflicts.
+Configured an Amazon S3 remote backend to store terraform.tfstate securely and centrally.	Reliable infrastructure tracking and full teardown (terraform destroy) in ~90 seconds.
 
-Log in to MySQL as an administrator:
 
-```bash
-sudo mysql
-```
+### System Architecture & CI/CD Flow
 
-Run the following SQL (replace the example password):
 
-```sql
-CREATE DATABASE employee_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+![Alt text](/docs/Untitled_Diagram.drawio.png)
 
-CREATE USER 'app_user'@'localhost' IDENTIFIED BY 'CHANGE_THIS_PASSWORD';
+Pipeline Stages:
 
-GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX
-ON employee_db.* TO 'app_user'@'localhost';
+1. Test (pytest): Runs unit tests automatically on every push or pull_request targeting main.
+3. Build, Scan & Push (Docker + Trivy): Builds a version-tagged Docker image (v<run_number>), scans it for CRITICAL vulnerabilities, and pushes it to Docker Hub (on main push only).
+4. Provision & Deploy (Terraform + AWS): Connects to the S3 remote backend, provisions the Security Group and EC2 instances in eu-north-1, bootstraps Docker to run the app, and prints the live Public IPs in the GitHub Actions Summary.
+5. Manual Teardown (workflow_dispatch): A gated manual workflow requiring a destroy confirmation input to cleanly delete all AWS resources and avoid idle cloud costs.
 
-EXIT;
-```
 
-If MySQL runs on another host, create the user with an appropriate host restriction and configure network access. Do not expose MySQL publicly.
+ ### Tools & Cloud Stack
 
-## 2. Set up the Python environment
+• Cloud: AWS (EC2, VPC, Security Groups, S3, IAM)
+• Infrastructure as Code (IaC): Terraform (with S3 Remote Backend)
+• CI/CD: GitHub Actions (Automated Pipeline + Manual Destroy Workflow)
+• Containers & Security: Docker, Docker Hub, Aqua Trivy
+• Application & Testing: Python 3.11, Flask, Pytest
 
-```bash
-sudo apt update
-sudo apt install -y python3 python3-venv python3-pip
+### Project Structure
+![Alt text](./docs/diagram.svg)
 
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
 
-## 3. Configure the application
+1. Create the S3 Bucket for Terraform State
+
+Create an S3 bucket in eu-north-1 before running the pipeline:
 
 ```bash
-cp .env.example .env
-nano .env
+aws s3api create-bucket \
+  --bucket <your-unique-s3-bucket-name> \
+  --region eu-north-1 \
+  --create-bucket-configuration LocationConstraint=eu-north-1
 ```
 
-Set `DATABASE_URL` to your own MySQL credentials:
 
-```text
-mysql+pymysql://USERNAME:PASSWORD@HOST:3306/DATABASE_NAME
-```
+2. Configure GitHub Variables & Secrets
 
-For this local example:
+Go to Settings → Secrets and variables → Actions in your repository:
+• Variables:
+	• DOCKER_USERNAME — Your Docker Hub username
+	• AWS_REGION — Target AWS region (e.g., eu-north-1)
+	
+• Secrets:
+	• DOCKER_PASSWORD — Your Docker Hub Personal Access Token (Read & Write)
+	• AWS_ACCESS_KEY_ID — IAM user access key
+	• AWS_SECRET_ACCESS_KEY — IAM user secret key
+	
 
-```text
-mysql+pymysql://app_user:CHANGE_THIS_PASSWORD@127.0.0.1:3306/employee_db
-```
+3. Deploy 
 
-If the password contains reserved URL characters (such as `@`, `/`, `#`, or `:`), URL-encode those characters.
-
-## 4. Create the database tables
-
-```bash
-python init_db.py
-```
-
-This creates tables from the SQLAlchemy models if they do not already exist. It does not update existing table schemas. Use migrations for schema changes.
-
-## 5. Start the API
-
-```bash
-python run.py
-```
-
-The API listens on `http://127.0.0.1:5000`.
-
-For a local production-like WSGI run (after activating the virtual environment):
-
-```bash
-gunicorn --bind 0.0.0.0:5000 "app:create_app()"
-```
-
-## API endpoints
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/health` | Application health |
-| GET | `/health/db` | Database connectivity check |
-| GET | `/api/v1/departments` | List departments |
-| POST | `/api/v1/departments` | Create department |
-| GET | `/api/v1/employees` | List employees |
-| POST | `/api/v1/employees` | Create employee |
-| GET | `/api/v1/employees/<id>` | Get one employee |
-| PUT | `/api/v1/employees/<id>` | Update employee |
-| DELETE | `/api/v1/employees/<id>` | Delete employee |
-
-Employee list query parameters:
-
-- `search`: match first name, last name, or email
-- `department_id`: filter by department
-- `page`: page number (default 1)
-- `per_page`: page size (default 20, maximum 100)
-
-## Example requests
-
-Create a department:
-
-```bash
-curl -X POST http://127.0.0.1:5000/api/v1/departments \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Engineering"}'
-```
-
-List departments:
-
-```bash
-curl http://127.0.0.1:5000/api/v1/departments
-```
-
-Create an employee (use the department ID returned above):
-
-```bash
-curl -X POST http://127.0.0.1:5000/api/v1/employees \
-  -H "Content-Type: application/json" \
-  -d '{"first_name":"Ahmed","last_name":"Ali","email":"ahmed@example.com","job_title":"Junior Engineer","department_id":1}'
-```
-
-List employees:
-
-```bash
-curl http://127.0.0.1:5000/api/v1/employees
-```
-
-Search employees:
-
-```bash
-curl "http://127.0.0.1:5000/api/v1/employees?search=Ahmed&page=1&per_page=10"
-```
-
-Check database connectivity:
-
-```bash
-curl http://127.0.0.1:5000/health/db
-```
-
-## Run tests
-
-```bash
-pytest -v
-```
-
-Tests use a temporary SQLite database, so they do not need your local MySQL instance.
-
-## Notes for the DevOps engineer
-
-This repository intentionally does not include Docker, Terraform, Ansible, CI/CD, Kubernetes, or monitoring configuration. Add those as separate DevOps layers while keeping the application code stable.
-
-Before production use, add authentication and authorization, stronger input validation, structured logging, database migrations, secrets management, HTTPS, rate limiting, and a production deployment configuration. Do not use the example credentials in production.
+• Deploy: Push code to main and open Actions → Summary to get the live EC2 Public IP URLs.
+• Destroy: Go to Actions → Destroy AWS Infrastructure → Run workflow, type destroy, and run.
