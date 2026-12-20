@@ -111,9 +111,17 @@ jobs:
           IMAGE="${{ vars.DOCKER_USERNAME }}/employee-management-api:v${{ github.run_number }}"
           IDS="${{ steps.tf_output.outputs.instance_ids }}"
 
-          # 1. Wait until both instances register with SSM
-          aws ssm wait instance-information-available \
-            --filters "Key=InstanceIds,Values=$IDS"
+          # 1. Wait until both instances are Online in SSM
+          for ID in ${IDS//,/ }; do
+            echo "Waiting for $ID to come online in SSM..."
+            until [ "$(aws ssm describe-instance-information \
+              --filters "Key=InstanceIds,Values=$ID" \
+              --query "InstanceInformationList[0].PingStatus" \
+              --output text)" == "Online" ]; do
+              sleep 5
+            done
+            echo "✅ $ID is Online in SSM!"
+          done
 
           # 2. Wait for cloud-init (Docker installation) to finish, then pull and run the container
           COMMAND_ID=$(aws ssm send-command \
