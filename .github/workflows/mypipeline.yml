@@ -144,7 +144,18 @@ jobs:
               --instance-id "$ID"
           done
 
+      - name: Health Check on EC2 Instances
+        run: |
+          IPS="${{ steps.tf_output.outputs.public_ips }}"
 
+          for IP in ${IPS//,/ }; do
+            echo "Checking health of http://$IP/ ..."
+            # Retries up to 10 times (5 seconds apart) to give Flask time to boot
+            curl --fail --silent --show-error --retry 10 --retry-delay 5 --retry-all-errors "http://$IP/"
+            echo "✅ $IP is healthy!"
+          done
+
+          
 # =========================
       - name: Print EC2 Public IPs
         run: |

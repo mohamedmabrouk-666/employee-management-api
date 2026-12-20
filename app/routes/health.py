@@ -30,7 +30,7 @@ def welcome_html():
         <title>Welcome</title>
     </head>
     <body style="display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: Arial, sans-serif;">
-        <h1 style="font-size: 3.5rem; text-align: center;">Welcome to Cloud and DevOps learning with updates</h1>
+        <h1 style="font-size: 3.5rem; color: red ;text-align: center;">Welcome to Cloud and DevOps learning with updates</h1>
     </body>
     </html>
     """, 200
