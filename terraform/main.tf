@@ -51,7 +51,6 @@ resource "aws_instance" "app_server" {
     apt-get install -y docker.io
     systemctl start docker
     systemctl enable docker
-    # docker run -d -p 80:5000 --restart always ${var.docker_image}
   EOF
 
   tags = {
@@ -76,7 +75,6 @@ resource "aws_instance" "app_server_2" {
     apt-get install -y docker.io
     systemctl start docker
     systemctl enable docker
-    # docker run -d -p 80:5000 --restart always ${var.docker_image}
   EOF
 
   tags = {
