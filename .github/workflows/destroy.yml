@@ -38,4 +38,3 @@ jobs:
       - name: Terraform Destroy
         run: |
           terraform destroy -auto-approve \
-            -var="docker_image=${{ vars.DOCKER_USERNAME }}/employee-management-api:latest"
