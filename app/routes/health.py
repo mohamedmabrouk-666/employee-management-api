@@ -18,3 +18,19 @@ def database_health():
     except Exception:
         db.session.rollback()
         return jsonify({"status": "error", "database": "unreachable"}), 503
+
+
+@health_bp.get("/html")
+def welcome_html():
+    return """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Welcome</title>
+    </head>
+    <body style="display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: Arial, sans-serif;">
+        <h1 style="font-size: 3.5rem; text-align: center;">Welcome to Cloud and DevOps learning</h1>
+    </body>
+    </html>
+    """, 200

@@ -43,15 +43,15 @@ resource "aws_instance" "app_server" {
   instance_type               = "t3.micro"
   vpc_security_group_ids      = [aws_security_group.app_sg.id]
   associate_public_ip_address = true
-  user_data_replace_on_change = true
-
+  # user_data_replace_on_change = true
+  iam_instance_profile        = aws_iam_instance_profile.ec2_profile.name
   user_data = <<-EOF
     #!/bin/bash
     apt-get update -y
     apt-get install -y docker.io
     systemctl start docker
     systemctl enable docker
-    docker run -d -p 80:5000 --restart always ${var.docker_image}
+    # docker run -d -p 80:5000 --restart always ${var.docker_image}
   EOF
 
   tags = {
@@ -59,13 +59,6 @@ resource "aws_instance" "app_server" {
   }
 }
 
-resource "aws_s3_bucket" "tf_state" {
-  bucket = "app-server-to-store-terraform-states"
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
 
 # ===============================
 
@@ -75,15 +68,15 @@ resource "aws_instance" "app_server_2" {
   instance_type               = "t3.micro"
   vpc_security_group_ids      = [aws_security_group.app_sg.id]
   associate_public_ip_address = true
-  user_data_replace_on_change = true
-
+  # user_data_replace_on_change = true
+  iam_instance_profile        = aws_iam_instance_profile.ec2_profile.name
   user_data = <<-EOF
     #!/bin/bash
     apt-get update -y
     apt-get install -y docker.io
     systemctl start docker
     systemctl enable docker
-    docker run -d -p 80:5000 --restart always ${var.docker_image}
+    # docker run -d -p 80:5000 --restart always ${var.docker_image}
   EOF
 
   tags = {
