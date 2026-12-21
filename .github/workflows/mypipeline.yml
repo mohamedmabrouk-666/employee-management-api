@@ -111,11 +111,18 @@ jobs:
           IMAGE="${{ vars.DOCKER_USERNAME }}/employee-management-api:v${{ github.run_number }}"
           IDS="${{ steps.tf_output.outputs.instance_ids }}"
 
+          # 1. Wait until both instances are Online in SSM
+          for ID in ${IDS//,/ }; do
+            echo "Waiting for $ID to come online in SSM..."
+            until [ "$(aws ssm describe-instance-information \
+              --filters "Key=InstanceIds,Values=$ID" \
+              --query "InstanceInformationList[0].PingStatus" \
+              --output text)" == "Online" ]; do
+              sleep 5
+            done
+            echo "$ID is Online in SSM!"
+          done
 
-          # To check if ec2 are running or NOT (Health Checks)
-          echo "Waiting for EC2 instances to become Online in SSM..."
-          aws ssm wait instance-online --instance-ids ${IDS//,/ }
-          echo "All EC2 instances are Online in SSM!"
 
           # to run these commands on my EC2s and Wait for cloud-init (Docker installation) to finish, then pull and run the container
           COMMAND_ID=$(aws ssm send-command \
@@ -151,6 +158,8 @@ jobs:
             curl --fail --silent --show-error --retry 10 --retry-delay 5 --retry-all-errors "http://$IP/"
             echo "$IP is healthy!"
           done
+
+          
 
 
 
