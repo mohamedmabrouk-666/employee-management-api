@@ -37,4 +37,7 @@ jobs:
 
       - name: Terraform Destroy
         run: |
-          terraform destroy -auto-approve \
+          terraform destroy -auto-approve 
+        env:
+          TF_VAR_ec2_private_key: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+        run: terraform destroy -auto-approve
