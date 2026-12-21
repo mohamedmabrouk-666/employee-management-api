@@ -115,7 +115,7 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ steps.tf_apply.outputs.ec2_ip }}
-          username: ubuntu # 
+          username: ubuntu 
           key: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
           script: |
 
