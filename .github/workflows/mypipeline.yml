@@ -111,31 +111,53 @@ jobs:
           IMAGE="${{ vars.DOCKER_USERNAME }}/employee-management-api:v${{ github.run_number }}"
           IDS="${{ steps.tf_output.outputs.instance_ids }}"
 
-          # 1. Wait until both instances are Online in SSM
-          for ID in ${IDS//,/ }; do
-            echo "Waiting for $ID to come online in SSM..."
-            until [ "$(aws ssm describe-instance-information \
-              --filters "Key=InstanceIds,Values=$ID" \
-              --query "InstanceInformationList[0].PingStatus" \
-              --output text)" == "Online" ]; do
-              sleep 5
-            done
-            echo "✅ $ID is Online in SSM!"
-          done
+          # # 1. Wait until both instances are Online in SSM
+          # for ID in ${IDS//,/ }; do
+          #   echo "Waiting for $ID to come online in SSM..."
+          #   until [ "$(aws ssm describe-instance-information \
+          #     --filters "Key=InstanceIds,Values=$ID" \
+          #     --query "InstanceInformationList[0].PingStatus" \
+          #     --output text)" == "Online" ]; do
+          #     sleep 5
+          #   done
+          #   echo "✅ $ID is Online in SSM!"
+          # done
 
-          # 2. Wait for cloud-init (Docker installation) to finish, then pull and run the container
+          # To check if ec2 are running or NOT (Health Checks)
+          echo "Waiting for EC2 instances to become Online in SSM..."
+          aws ssm wait instance-online --instance-ids ${IDS//,/ }
+          echo "All EC2 instances are Online in SSM!"
+
+          # # 2. Wait for cloud-init (Docker installation) to finish, then pull and run the container
+          # COMMAND_ID=$(aws ssm send-command \
+          #   --instance-ids ${IDS//,/ } \
+          #   --document-name "AWS-RunShellScript" \
+          #   --parameters "commands=[
+          #     'cloud-init status --wait || true',
+          #     'docker pull $IMAGE',
+          #     'docker stop employee-api || true',
+          #     'docker rm employee-api || true',
+          #     'docker run -d --name employee-api -p 80:5000 --restart always $IMAGE'
+          #   ]" \
+          # --query "Command.CommandId" \
+          # --output text)
+
+
+          # to run these commands on my EC2s
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids ${IDS//,/ } \
             --document-name "AWS-RunShellScript" \
             --parameters "commands=[
-              'cloud-init status --wait || true',
-              'docker pull $IMAGE',
-              'docker stop employee-api || true',
-              'docker rm employee-api || true',
-              'docker run -d --name employee-api -p 80:5000 --restart always $IMAGE'
+            'cloud-init status --wait || true',
+            'docker pull $IMAGE',
+            'docker stop employee-api || true',
+            'docker rm employee-api || true',
+            'docker run -d --name employee-api -p 80:5000 --restart always $IMAGE'
             ]" \
             --query "Command.CommandId" \
             --output text)
+          echo "Deployment command: $COMMAND_ID"
+
 
           # 3. Wait for each instance to finish executing the command
           for ID in ${IDS//,/ }; do
@@ -143,7 +165,9 @@ jobs:
               --command-id "$COMMAND_ID" \
               --instance-id "$ID"
           done
+          echo "Deployment is fininshed "
 
+          
       - name: Health Check on EC2 Instances
         run: |
           IPS="${{ steps.tf_output.outputs.public_ips }}"
@@ -152,21 +176,21 @@ jobs:
             echo "Checking health of http://$IP/ ..."
             # Retries up to 10 times (5 seconds apart) to give Flask time to boot
             curl --fail --silent --show-error --retry 10 --retry-delay 5 --retry-all-errors "http://$IP/"
-            echo "✅ $IP is healthy!"
+            echo "$IP is healthy!"
           done
 
           
 # =========================
-      - name: Print EC2 Public IPs
-        run: |
-          EC2_1_IP=$(terraform output -raw ec2_1_public_ip)
-          EC2_2_IP=$(terraform output -raw ec2_2_public_ip)
-          echo "EC2_1_IP=${EC2_1_IP}" >> $GITHUB_ENV
-          echo "EC2_2_IP=${EC2_2_IP}" >> $GITHUB_ENV
+      # - name: Print EC2 Public IPs
+      #   run: |
+      #     EC2_1_IP=$(terraform output -raw ec2_1_public_ip)
+      #     EC2_2_IP=$(terraform output -raw ec2_2_public_ip)
+      #     echo "EC2_1_IP=${EC2_1_IP}" >> $GITHUB_ENV
+      #     echo "EC2_2_IP=${EC2_2_IP}" >> $GITHUB_ENV
 
-      - name: Use IPs in a later step
-        run: |
-          echo "Server 1 is ${{ env.EC2_1_IP }}"
-          echo "Server 2 is ${{ env.EC2_2_IP }}"
+      # - name: Use IPs in a later step
+      #   run: |
+      #     echo "Server 1 is ${{ env.EC2_1_IP }}"
+      #     echo "Server 2 is ${{ env.EC2_2_IP }}"
 
 

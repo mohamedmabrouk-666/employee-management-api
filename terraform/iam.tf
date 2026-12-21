@@ -12,12 +12,13 @@ resource "aws_iam_role" "ec2_ssm_role" {
     }]
   })
 }
-
+# To add polices in my role 
 resource "aws_iam_role_policy_attachment" "ssm_core" {
   role       = aws_iam_role.ec2_ssm_role.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+# to connect IAM role with my EC2 
 resource "aws_iam_instance_profile" "ec2_profile" {
   name = "employee-api-ec2-profile"
   role = aws_iam_role.ec2_ssm_role.name
