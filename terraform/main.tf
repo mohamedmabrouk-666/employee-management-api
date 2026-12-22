@@ -1,7 +1,7 @@
 # 1. Create the Security Group in your default VPC
 resource "aws_security_group" "app_sg" {
   name        = "employee-api-sg"
-  description = "Allow HTTP and SSH traffic"
+  description = "Allow HTTP/s traffic"
 
   ingress {
     description = "Allow HTTP"
@@ -15,14 +15,6 @@ resource "aws_security_group" "app_sg" {
     description = "Allow HTTPs"
     from_port   = 443
     to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  ingress {
-    description = "Allow SSH"
-    from_port   = 22
-    to_port     = 22
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
@@ -42,21 +34,15 @@ resource "aws_instance" "app_server" {
   ami                         = "ami-0705384c0b33c194c" 
   instance_type               = "t3.micro"
   vpc_security_group_ids      = [aws_security_group.app_sg.id]
-  key_name               = "my_keypair" # Name of my key pair on AWS
-  
-  connection {
-    type        = "ssh"
-    user        = "ubuntu" 
-    private_key = var.ec2_private_key
-    host        = self.public_ip
-  }
-
-  provisioner "remote-exec" {
-    inline = [
-      "sudo apt-get update -y",
-      "sudo apt-get install -y docker.io"
-    ]
-  }
+  associate_public_ip_address = true
+  iam_instance_profile        = aws_iam_instance_profile.ec2_profile.name
+  user_data = <<-EOF
+    #!/bin/bash
+    apt-get update -y
+    apt-get install -y docker.io
+    systemctl start docker
+    systemctl enable docker
+  EOF
 
   tags = {
     Name = "app_server_1"
