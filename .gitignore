@@ -7,4 +7,11 @@ __pycache__/
 .coverage
 htmlcov/
 instance/
-/bootstrap
+
+terraform.tfstate
+bootstrap/terraform.tfstate
+bootstrap/terraform.tfstate.*
+bootstrap/.terraform.tfstate.lock.info
+bootstrap/.terraform/
+bootstrap/variables.tf
+bootstrap/.terraform.lock.hcl
