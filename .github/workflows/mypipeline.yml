@@ -107,35 +107,55 @@ jobs:
       - name: Terraform Apply
         run: terraform apply -auto-approve
 
-      - name: Get EC2 Instance IDs
-        id: tf_output
+
+      # Get the EC2 Instance ID and Public IP from Terraform
+      - name: Get EC2 Instance Information
+        id: tf_output # Unique step ID to reference its outputs later
         run: |
-            IDS=$(terraform output -json instance_ids | jq -r '.[]' | paste -sd ',' -)
-            echo "instance_ids=$IDS" >> "$GITHUB_OUTPUT"
+          # Read the EC2 instance ID from Terraform
+          INSTANCE_ID=$(terraform output -raw instance_id)
 
-      - name: Wait for EC2 Instances in SSM
+
+          # Read the EC2 public IP from Terraform
+          PUBLIC_IP=$(terraform output -raw ec2_1_public_ip)
+
+          # Save both values as outputs for the next workflow steps
+          echo "instance_id=$INSTANCE_ID" >> "$GITHUB_OUTPUT"
+          echo "public_ip=$PUBLIC_IP" >> "$GITHUB_OUTPUT"
+
+
+      # Wait until the EC2 instance becomes Online in SSM
+      - name: Wait for EC2 in SSM
         run: |
-          IDS="${{ steps.tf_output.outputs.instance_ids }}"
+          # Get the instance ID from the previous step
+          INSTANCE_ID="${{ steps.tf_output.outputs.instance_id }}"
 
-          echo "Instance IDs: $IDS"
-
-          for ID in ${IDS//,/ }; do
-          echo "Waiting for $ID to come online in SSM..."
-
+          # Check the instance's SSM connection status every 5 seconds
           until [ "$(aws ssm describe-instance-information \
-          --filters "Key=InstanceIds,Values=$ID" \
-          --query "InstanceInformationList[0].PingStatus" \
-          --output text)" == "Online" ]; do
-          sleep 5
+            --filters "Key=InstanceIds,Values=$INSTANCE_ID" \
+            --query "InstanceInformationList[0].PingStatus" \
+            --output text)" = "Online" ]; do
+
+            echo "Waiting for EC2 to become Online in SSM..."
+            sleep 5
           done
 
-          echo "$ID is Online in SSM!"
-          done
+          # Confirm that the instance is ready
+          echo "$INSTANCE_ID is Online in SSM!"
 
 
-          # to run these commands on my EC2s and Wait for cloud-init (Docker installation) to finish, then pull and run the container
+      # Deploy the Docker container using AWS Systems Manager
+      - name: Deploy Application on EC2
+        run: |
+          # Get the EC2 instance ID
+          INSTANCE_ID="${{ steps.tf_output.outputs.instance_id }}"
+
+          # Define the Docker image to deploy
+          IMAGE="${{ vars.DOCKER_USERNAME }}/employee-management-api:v${{ github.run_number }}"
+
+          # Send deployment commands to the EC2 instance through SSM
           COMMAND_ID=$(aws ssm send-command \
-            --instance-ids ${IDS//,/ } \
+            --instance-ids "$INSTANCE_ID" \
             --document-name "AWS-RunShellScript" \
             --parameters "commands=[
               'cloud-init status --wait || true',
@@ -144,30 +164,31 @@ jobs:
               'docker rm employee-api || true',
               'docker run -d --name employee-api -p 80:5000 --restart always $IMAGE'
             ]" \
-          --query "Command.CommandId" \
-          --output text)
+            --query "Command.CommandId" \
+            --output text)
 
+          # Wait until the deployment command finishes successfully
+          aws ssm wait command-executed \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$INSTANCE_ID"
 
-          # 3. Wait for each instance to finish executing the command
-          for ID in ${IDS//,/ }; do
-            aws ssm wait command-executed \
-              --command-id "$COMMAND_ID" \
-              --instance-id "$ID"
-          done
-          echo "Deployment is fininshed "
+          # Print deployment completion message
+          echo "Deployment is finished!"
 
-          
-      - name: Health Check on EC2 Instances
+      # Check whether the application is responding over HTTP
+      - name: Health Check
         run: |
-          IPS="${{ steps.tf_output.outputs.public_ips }}"
+          # Get the EC2 public IP
+          PUBLIC_IP="${{ steps.tf_output.outputs.public_ip }}"
 
-          for IP in ${IPS//,/ }; do
-            echo "Checking health of http://$IP/ ..."
-            # Retries up to 10 times (5 seconds apart) to give Flask time to boot
-            curl --fail --silent --show-error --retry 10 --retry-delay 5 --retry-all-errors "http://$IP/"
-            echo "$IP is healthy!"
-          done
+          # Check the application and retry if it is not ready
+          curl --fail --silent --show-error \
+            --retry 10 \
+            --retry-delay 5 \
+            --retry-all-errors \
+            "http://$PUBLIC_IP/html"
 
-          
+          # Confirm successful health check
+          echo "$PUBLIC_IP is healthy!"
 
 
