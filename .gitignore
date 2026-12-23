@@ -14,4 +14,4 @@ bootstrap/terraform.tfstate.*
 bootstrap/.terraform.tfstate.lock.info
 bootstrap/.terraform/
 bootstrap/variables.tf
-bootstrap/.terraform.lock.hcl
+**/.terraform.lock.hcl
