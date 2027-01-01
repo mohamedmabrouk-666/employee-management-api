@@ -99,6 +99,8 @@ jobs:
       # Create EKS cluster and Node Group
       - name: Terraform Apply
         working-directory: ./terraform
+        env:
+          TF_VAR_agithub_iam_user: ${{ vars.TF_VAR_agithub_iam_user }}
         run: terraform apply -auto-approve
 
       # Download and create Load Balancer Controller IAM Policy
