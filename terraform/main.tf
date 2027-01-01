@@ -13,7 +13,7 @@ data "aws_subnets" "default" {
 
 # Get GitHub IAM user
 data "aws_iam_user" "github" {
-  user_name = secrets.github_iam_user
+  user_name = var.agithub_iam_user
 }
 
 # Create EKS cluster

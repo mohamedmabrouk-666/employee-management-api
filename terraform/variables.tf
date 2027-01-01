@@ -3,6 +3,6 @@ variable "cluster_name" {
   default = "flask-eks"
 }
 
-variable "github_iam_user" {
+variable "agithub_iam_user" {
   type = string
 }
