@@ -1,11 +1,8 @@
-variable "github_owner" {
-  type = string
+variable "cluster_name" {
+  type    = string
+  default = "flask-eks"
 }
 
-variable "github_repo" {
-  type = string
-}
-
-variable "AWS_REGION" {
+variable "github_iam_user" {
   type = string
 }

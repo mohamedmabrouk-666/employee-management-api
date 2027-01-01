@@ -32,6 +32,10 @@ spec:
           ports:
             - containerPort: 5000
 
+          envFrom:
+            - configMapRef:
+                name: employee-api-config
+
           resources:
             requests:
               cpu: "100m"

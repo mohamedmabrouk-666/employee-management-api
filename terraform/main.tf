@@ -1,50 +1,66 @@
-# 1. Create the Security Group in your default VPC
-resource "aws_security_group" "app_sg" {
-  name        = "employee-api-sg"
-  description = "Allow HTTP/s traffic"
+# Get default VPC
+data "aws_vpc" "default" {
+  default = true
+}
 
-  ingress {
-    description = "Allow HTTP"
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  ingress {
-    description = "Allow HTTPs"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  egress {
-    description = "Allow all outbound traffic"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+# Get default subnets in the region
+data "aws_subnets" "default" {
+  filter {
+    name   = "vpc-id"
+    values = [data.aws_vpc.default.id]
   }
 }
 
+# Get GitHub IAM user
+data "aws_iam_user" "github" {
+  user_name = var.github_iam_user
+}
 
-# 2. EC2 Instance (using default subnet)
-resource "aws_instance" "app_server" {
-  ami                         = "ami-0864a011ed449f3f0" 
-  instance_type               = "t3.micro"
-  vpc_security_group_ids      = [aws_security_group.app_sg.id]
-  associate_public_ip_address = true
-  iam_instance_profile        = aws_iam_instance_profile.ec2_profile.name
-  user_data = <<-EOF
-    #!/bin/bash
-    apt-get update -y
-    apt-get install -y docker.io
-    systemctl start docker
-    systemctl enable docker
-  EOF
+# Create EKS cluster
+module "eks" {
+  source  = "terraform-aws-modules/eks/aws"
+  version = "~> 21.0"
+
+  name               = var.cluster_name
+  kubernetes_version = "1.35"
+
+  vpc_id     = data.aws_vpc.default.id
+  subnet_ids = data.aws_subnets.default.ids
+
+  # AWS EKS managed cluster access
+  endpoint_public_access  = true
+  endpoint_private_access = true
+  enable_irsa = true
+
+  access_entries = {
+    github = {
+      principal_arn = data.aws_iam_user.github.arn
+
+      policy_associations = {
+        admin = {
+          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+
+          access_scope = {
+            type = "cluster"
+          }
+        }
+      }
+    }
+  }
+
+  # EKS managed node group
+  eks_managed_node_groups = {
+    default = {
+      instance_types = ["t3.medium"]
+
+      min_size     = 2
+      max_size     = 2
+      desired_size = 2
+    }
+  }
 
   tags = {
-    Name = "app_server_1"
+    Environment = "development"
+    ManagedBy   = "Terraform"
   }
 }

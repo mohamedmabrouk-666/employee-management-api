@@ -6,4 +6,5 @@ metadata:
   namespace: employee-app
 
 data:
-  APP_ENV: "production"
+  FLASK_ENV: "production"
+  PORT: "5000"
