@@ -120,7 +120,7 @@ jobs:
       # Replace image placeholder with the new ECR image
       - name: Update Kubernetes Manifest
         run: |
-          sed -i "s|IMAGE_PLACEHOLDER|${{ vars.DOCKER_USERNAME }}/employee-management-api:${{ github.run_number }}|g" k8s/deployment.yaml
+          sed -i "s|IMAGE_PLACEHOLDER|${{ vars.DOCKER_USERNAME }}/employee-management-api:${{ github.run_number }}|g" k8s/app.yaml
       # Deploy Kubernetes manifests
       - name: Deploy Application
         run: |
