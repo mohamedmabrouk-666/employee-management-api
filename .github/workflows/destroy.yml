@@ -11,10 +11,6 @@ jobs:
   destroy:
     if: github.event.inputs.confirm == 'destroy'
     runs-on: ubuntu-latest 
-
-    permissions:
-      id-token: write
-      contents: read 
       
     defaults:
       run:
@@ -24,11 +20,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Configure AWS credentials
+      # Connect GitHub Actions to AWS
+      - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
-        with:                           
-            role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-            aws-region: ${{ vars.AWS_REGION }}
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-north-1
+
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
