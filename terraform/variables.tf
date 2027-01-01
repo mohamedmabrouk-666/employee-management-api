@@ -1,8 +1,17 @@
-variable "cluster_name" {
-  type    = string
-  default = "flask-eks"
+variable "aws_region" {
+  description = "AWS region"
+  type        = string
+  default     = "eu-north-1"
 }
 
-variable "agithub_iam_user" {
-  type = string
+variable "cluster_name" {
+  description = "EKS cluster name"
+  type        = string
+  default     = "employee-eks"
+}
+
+variable "kubernetes_version" {
+  description = "Kubernetes version"
+  type        = string
+  default     = "1.35"
 }

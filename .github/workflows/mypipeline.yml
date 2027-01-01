@@ -32,117 +32,42 @@ jobs:
         run: python -m pytest -v
 
 
-  # JOB 2: Build, Scan, Push Image and Create EKS
+  # JOB 2: Build, Scan, Push Image to Docker hub
   build-scan-push-create-eks:
     needs: test
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
-
-    # Pass ECR registry to the deploy job
-    outputs:
-      registry: ${{ steps.login-ecr.outputs.registry }}
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Connect GitHub Actions to AWS
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: eu-north-1
-
-      # Login to Amazon ECR
-      - name: Login to ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
-      # Build Docker image
       - name: Build Image
         run: |
-          docker build -t employee-management-api:${{ github.run_number }} .
+          docker build \
+            -t ${{ vars.DOCKERHUB_USERNAME }}/employee-management-api:${{ github.run_number }} .
 
-      # Scan image before pushing
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: employee-management-api:${{ github.run_number }}
+          image-ref: ${{ vars.DOCKERHUB_USERNAME }}/employee-management-api:${{ github.run_number }}
           format: table
           exit-code: "1"
           ignore-unfixed: true
           severity: "CRITICAL"
 
-      # Tag image for ECR
-      - name: Tag Image
-        run: |
-          docker tag employee-management-api:${{ github.run_number }} \
-          ${{ steps.login-ecr.outputs.registry }}/employee-management-api-register:${{ github.run_number }}
-
-      # Push image to ECR
-      - name: Push Image
-        run: |
-          docker push ${{ steps.login-ecr.outputs.registry }}/employee-management-api-register:${{ github.run_number }}
-
-      # Install Terraform
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+    # Login to Docker Hub only for pushes to main.
+      - name: Login to Docker Hub
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
         with:
-          terraform_version: "1.9.8"
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # Initialize Terraform
-      - name: Terraform Init
-        working-directory: ./terraform
-        run: terraform init
-
-      # Create EKS cluster and Node Group
-      - name: Terraform Apply
-        working-directory: ./terraform
-        env:
-          TF_VAR_agithub_iam_user: ${{ vars.TF_VAR_agithub_iam_user }}
-        run: terraform apply -auto-approve
-
-      # Download and create Load Balancer Controller IAM Policy
-      # Create it only if it doesn't already exist
-      - name: Create Load Balancer Controller IAM Policy
+      # Publish the image only after it passes the scan.
+      - name: Push Docker Image
+        if: github.event_name == 'push'
         run: |
-          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          docker push ${{ vars.DOCKERHUB_USERNAME }}/employee-management-api:${{ github.run_number }}
 
-          POLICY_ARN="arn:aws:iam::$ACCOUNT_ID:policy/AWSLoadBalancerControllerIAMPolicy"
-
-          if ! aws iam get-policy --policy-arn "$POLICY_ARN" >/dev/null 2>&1; then
-
-            curl -o iam_policy.json \
-              https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/v3.6.3/docs/install/iam_policy.json
-
-            aws iam create-policy \
-              --policy-name AWSLoadBalancerControllerIAMPolicy \
-              --policy-document file://iam_policy.json
-
-          else
-            echo "IAM Policy already exists."
-          fi
-
-      # Attach controller permissions to EKS Node Group IAM Role
-      - name: Attach Load Balancer Controller IAM Policy
-        run: |
-          NODEGROUP=$(aws eks list-nodegroups \
-            --cluster-name flask-eks \
-            --query 'nodegroups[0]' --output text)
-
-          NODE_ROLE_ARN=$(aws eks describe-nodegroup \
-            --cluster-name flask-eks \
-            --nodegroup-name "$NODEGROUP" \
-            --query 'nodegroup.nodeRole' --output text)
-
-          NODE_ROLE_NAME=${NODE_ROLE_ARN##*/}
-
-          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-
-          aws iam attach-role-policy \
-            --role-name "$NODE_ROLE_NAME" \
-            --policy-arn "arn:aws:iam::$ACCOUNT_ID:policy/AWSLoadBalancerControllerIAMPolicy"
 
 
   # JOB 3: Install Load Balancer Controller and Deploy Application
@@ -165,6 +90,26 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: eu-north-1
 
+
+      # Install Terraform
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      # Initialize Terraform
+      - name: Terraform Init
+        working-directory: ./terraform
+        run: terraform init
+
+      # Create EKS cluster and Node Group
+      - name: Terraform Apply
+        working-directory: ./terraform
+        run: terraform apply -auto-approve
+
+
+
+
       # Install kubectl
       - name: Setup kubectl
         uses: azure/setup-kubectl@v4
@@ -174,39 +119,15 @@ jobs:
         run: |
           aws eks update-kubeconfig \
             --region eu-north-1 \
-            --name flask-eks
+            --name employee-eks
 
-      # Install Helm
-      - name: Setup Helm
-        uses: azure/setup-helm@v4
-
-      # Install or upgrade AWS Load Balancer Controller
-      - name: Install AWS Load Balancer Controller
-        run: |
-          helm repo add eks https://aws.github.io/eks-charts
-          helm repo update eks
-
-          helm upgrade --install aws-load-balancer-controller \
-            eks/aws-load-balancer-controller \
-            --namespace kube-system \
-            --create-namespace \
-            --version 3.6.3 \
-            --set clusterName=flask-eks \
-            --set serviceAccount.create=true \
-            --set serviceAccount.name=aws-load-balancer-controller
-
-      # Verify controller installation
-      - name: Verify Load Balancer Controller
-        run: |
-          kubectl rollout status deployment/aws-load-balancer-controller \
-            -n kube-system --timeout=180s
 
       # Replace image placeholder with the new ECR image
       - name: Update Kubernetes Manifest
         run: |
-          sed -i "s|IMAGE_PLACEHOLDER|${{ needs.build-scan-push-create-eks.outputs.registry }}/employee-management-api-register:${{ github.run_number }}|g" k8s/deployment.yaml
-
+          sed -i "s|IMAGE_PLACEHOLDER|${{ vars.DOCKERHUB_USERNAME }}/employee-management-api:${{ github.run_number }}|g" k8s/deployment.yaml
       # Deploy Kubernetes manifests
       - name: Deploy Application
         run: |
           kubectl apply -f k8s/
+          kubectl rollout status deployment/nginx-deployment --timeout=180s

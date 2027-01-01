@@ -14,20 +14,6 @@ provider "aws" {
 }
 
 
-# Create ECR on AWS 
-resource "aws_ecr_repository" "My_ECR" {
-  name                 = "employee-management-api-register"
-  image_tag_mutability = "IMMUTABLE"
-
-  image_scanning_configuration {
-    scan_on_push = true
-  }
-
-  tags = {
-    Name        = "employee-management-api-register"
-  }
-}
-
 
 
 # 4. Create S3 Bucket for Terraform State
