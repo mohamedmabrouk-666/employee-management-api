@@ -180,14 +180,6 @@ module "eks" {
     }
   }
 
-  # Make sure the IAM policies exist before creating EKS resources.
-  depends_on = [
-    aws_iam_role_policy_attachment.eks_cluster_policy,
-    aws_iam_role_policy_attachment.worker_node_policy,
-    aws_iam_role_policy_attachment.worker_ecr_policy,
-    aws_iam_role_policy_attachment.worker_cni_policy
-  ]
-
   tags = {
     Environment = "learning"
     Project     = "employee-management-api"
